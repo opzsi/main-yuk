@@ -5,7 +5,7 @@
 
 'use strict';
 
-const CACHE_NAME = 'main-yuk-v1';
+const CACHE_NAME = 'main-yuk-v2';
 const ASSETS = [
   '/',
   '/index.html',
