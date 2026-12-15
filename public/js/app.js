@@ -449,66 +449,90 @@ function renderBS() {
 function animateBallArc(fromIdx, toIdx, count) {
   const tubesEl = document.getElementById('bs-tubes');
   if (!tubesEl) return Promise.resolve();
-
   const fromWrap = tubesEl.children[fromIdx];
-  const toWrap   = tubesEl.children[toIdx];
+  const toWrap = tubesEl.children[toIdx];
   if (!fromWrap || !toWrap) return Promise.resolve();
-
   const fromTube = fromWrap.querySelector('.bs-tube');
-  const toTube   = toWrap.querySelector('.bs-tube');
+  const toTube = toWrap.querySelector('.bs-tube');
   if (!fromTube || !toTube) return Promise.resolve();
 
+  const destBalls = [...toTube.querySelectorAll('.bs-ball')];
+  const moved = destBalls.slice(-count);
+  const sample = moved[0] || destBalls[destBalls.length - 1];
+  if (!sample) return Promise.resolve();
+  const size = sample.getBoundingClientRect().width;
   const fromRect = fromTube.getBoundingClientRect();
-  const toRect   = toTube.getBoundingClientRect();
-
-  // Posisi "atas" tiap tabung
   const fromX = fromRect.left + fromRect.width / 2;
-  const fromY = fromRect.top + 20;
-  const toX   = toRect.left + toRect.width / 2;
-  const toY   = toRect.top + 20;
+  const fromTopY = fromRect.top - size * 0.35;
 
-  // Warna bola yang dipindahkan — ambil dari state sebelum render
-  // Gunakan warna tabung "from" sebelum dipindahkan; fallback ke warna umum
-  const colorClass = fromTube.querySelector('.bs-ball')?.className || 'bs-ball ball-0';
+  // Sembunyikan bola tujuan sampai bola terbang mendarat
+  moved.forEach(b => { b.style.visibility = 'hidden'; });
 
-  const animations = [];
-
-  for (let n = 0; n < count; n++) {
+  const animations = moved.map((ballEl, n) => {
+    const rect = ballEl.getBoundingClientRect();
+    const toX = rect.left + rect.width / 2;
+    const toY = rect.top + rect.height / 2;
+    const startY = fromTopY + n * size * 0.55;
+    const peakY = Math.min(fromRect.top, toY) - 104;
     const el = document.createElement('div');
-    el.className = colorClass + ' flying-arc';
-    el.style.cssText = `
-      position: fixed;
-      width: 38px;
-      height: 38px;
-      border-radius: 50%;
-      pointer-events: none;
-      z-index: 1000;
-      left: ${fromX - 19}px;
-      top:  ${fromY - 19}px;
-      box-shadow: inset -4px -4px 8px rgba(0,0,0,0.3),
-                  inset 2px 2px 6px rgba(255,255,255,0.4),
-                  0 2px 4px rgba(0,0,0,0.3);
-    `;
+    el.className = ballEl.className.replace('show-symbol', '') + ' flying-arc';
+    el.style.cssText = `position:fixed;width:${size}px;height:${size}px;border-radius:50%;pointer-events:none;z-index:1000;left:0;top:0;will-change:transform;`;
     document.body.appendChild(el);
-
-    const midX = (fromX + toX) / 2;
-    const midY = Math.min(fromY, toY) - 60 - n * 8;
-
+    const shadow = document.createElement('div');
+    shadow.style.cssText = `position:fixed;width:${size * 0.8}px;height:${size * 0.22}px;border-radius:50%;background:rgba(0,0,0,0.35);filter:blur(3px);pointer-events:none;z-index:999;left:0;top:0;`;
+    document.body.appendChild(shadow);
+    const at = (x, y, sx, sy) => ({ transform: `translate(${x - size / 2}px, ${y - size / 2}px) scale(${sx}, ${sy})` });
     const anim = el.animate([
-      { left: `${fromX - 19}px`, top: `${fromY - 19}px`, offset: 0 },
-      { left: `${midX - 19}px`,  top: `${midY - 19}px`,  offset: 0.45 },
-      { left: `${toX - 19}px`,   top: `${toY - 19}px`,   offset: 1 },
-    ], {
-      duration: 280,
-      delay: n * 40,
-      easing: 'cubic-bezier(0.4,0,0.2,1)',
-      fill: 'forwards',
-    });
-
-    animations.push(anim.finished.then(() => el.remove()));
-  }
-
+      { ...at(fromX, startY + size * 0.5, 1.12, 0.86), offset: 0 },
+      { ...at(fromX, startY, 0.9, 1.14), offset: 0.18 },
+      { ...at((fromX + toX) / 2, peakY, 1, 1), offset: 0.5 },
+      { ...at(toX, toY - size * 0.25, 0.92, 1.12), offset: 0.82 },
+      { ...at(toX, toY, 1.18, 0.8), offset: 0.93 },
+      { ...at(toX, toY, 1, 1), offset: 1 },
+    ], { duration: 460, delay: n * 55, easing: 'cubic-bezier(0.33,0,0.25,1)', fill: 'backwards' });
+    shadow.animate([
+      { transform: `translate(${fromX - size * 0.4}px, ${fromRect.bottom - 8}px) scale(0.7)`, opacity: 0.5, offset: 0 },
+      { transform: `translate(${(fromX + toX) / 2 - size * 0.4}px, ${toRectBottom(toTube) - 8}px) scale(0.45)`, opacity: 0.25, offset: 0.5 },
+      { transform: `translate(${toX - size * 0.4}px, ${toRectBottom(toTube) - 8}px) scale(1)`, opacity: 0.6, offset: 1 },
+    ], { duration: 460, delay: n * 55, easing: 'ease-out', fill: 'backwards' });
+    return anim.finished.then(() => {
+      el.remove(); shadow.remove();
+      ballEl.style.visibility = '';
+      ballEl.animate([
+        { transform: 'scale(1.18, 0.78)' },
+        { transform: 'scale(0.94, 1.1)', offset: 0.45 },
+        { transform: 'scale(1, 1)' },
+      ], { duration: 260, easing: 'ease-out' });
+    }).catch(() => { el.remove(); shadow.remove(); ballEl.style.visibility = ''; });
+  });
+  function toRectBottom(t) { return t.getBoundingClientRect().bottom; }
+  toTube.animate([
+    { transform: 'rotate(0deg)' }, { transform: 'rotate(1.4deg)', offset: 0.4 },
+    { transform: 'rotate(-1deg)', offset: 0.7 }, { transform: 'rotate(0deg)' },
+  ], { duration: 380, delay: 330, easing: 'ease-out' });
   return Promise.all(animations);
+}
+
+const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function sparkleBurst(tubeEl) {
+  if (REDUCED_MOTION) return;
+  if (!tubeEl) return;
+  const rect = tubeEl.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2, cy = rect.top + 14;
+  const colors = ['#fbbf24', '#a855f7', '#22d3ee', '#4ade80', '#fb7185'];
+  for (let i = 0; i < 18; i++) {
+    const p = document.createElement('div');
+    const s = 5 + Math.random() * 6;
+    p.style.cssText = `position:fixed;left:${cx}px;top:${cy}px;width:${s}px;height:${s}px;border-radius:${i % 3 ? '50%' : '2px'};background:${colors[i % colors.length]};pointer-events:none;z-index:1001;`;
+    document.body.appendChild(p);
+    const ang = (i / 18) * Math.PI * 2 + Math.random() * 0.4;
+    const dist = 46 + Math.random() * 54;
+    p.animate([
+      { transform: 'translate(-50%,-50%) scale(1) rotate(0deg)', opacity: 1 },
+      { transform: `translate(${Math.cos(ang) * dist - s / 2}px, ${Math.sin(ang) * dist - 34}px) scale(0.2) rotate(220deg)`, opacity: 0 },
+    ], { duration: 620 + Math.random() * 240, easing: 'cubic-bezier(0.17,0.67,0.35,1)' })
+      .finished.then(() => p.remove()).catch(() => p.remove());
+  }
 }
 
 function onBSTap(idx) {
@@ -535,6 +559,15 @@ function onBSTap(idx) {
       }
       if (result.event === 'done_tube') {
         AudioEngine.play('chime');
+        const tubeEl = document.getElementById('bs-tubes')?.children[result.movedTo]?.querySelector('.bs-tube');
+        setTimeout(() => sparkleBurst(tubeEl), 430);
+        tubeEl?.querySelectorAll('.bs-ball').forEach((b, i) => {
+          b.animate([
+            { transform: 'translateY(0)' },
+            { transform: 'translateY(-20px) scale(1.08)', offset: 0.4 },
+            { transform: 'translateY(0)' },
+          ], { duration: 420, delay: 430 + i * 70, easing: 'ease-out' });
+        });
       }
       break;
     case 'illegal_switch':
@@ -600,9 +633,14 @@ function showBSWinModal(level, moves, par, stars) {
 
   const starEls = document.querySelectorAll('#bs-win-modal .star');
   starEls.forEach((s, i) => {
+    s.classList.remove('earned');
+    s.style.animation = 'none';
+    void s.offsetWidth;
+    s.style.animation = '';
     setTimeout(() => {
       s.classList.toggle('earned', i < stars);
-    }, i * 150);
+      if (i < stars) AudioEngine.play('pop');
+    }, 250 + i * 220);
   });
 
   document.getElementById('bs-modal-backdrop').classList.add('active');
@@ -629,7 +667,7 @@ function initBS() {
     const { state, event } = bs_undo(bsState);
     bsState = state;
     bsHintTubeIdx = null;
-    if (event === 'no_history') showToast('Tidak ada gerakan untuk di-undo');
+    if (event === 'no_history') showToast('Tidak ada gerakan untuk dibalik');
     renderBS();
   });
   document.getElementById('bs-btn-restart')?.addEventListener('click', () => {
@@ -860,7 +898,7 @@ function blokLoop(ts) {
     if (gt.event === 'game_over') {
       onBlokGameOver();
     } else if (gt.event === 'locked') {
-      afterBlokLock(gt.linesCleared, gt.action);
+      afterBlokLock(gt.linesCleared, gt.action, gt.cleared);
     }
   }
 
@@ -870,7 +908,7 @@ function blokLoop(ts) {
   }
 }
 
-function afterBlokLock(linesCleared, action) {
+function afterBlokLock(linesCleared, action, cleared) {
   // 5: haptic
   if (linesCleared > 0) {
     vibrate(linesCleared >= 4 ? [50, 30, 50] : 40);
@@ -882,6 +920,23 @@ function afterBlokLock(linesCleared, action) {
   else if (linesCleared >= 1) AudioEngine.play('clear');
   else AudioEngine.play('thud');
   if (action) showBlokAction(action);
+  const CS = getCS();
+  if (linesCleared > 0 && blokCanvas) {
+    if (cleared && cleared.length) {
+      for (const { row, colors } of cleared) {
+        const py = (row - BLK_BUFFER + 0.5) * CS;
+        colors.forEach((color, c) => {
+          if (color) blokBurst(c * CS + CS / 2, py, color, 4, 2.2);
+        });
+      }
+    }
+    blokShake(linesCleared >= 4);
+  }
+  if (blokState.level > blokPrevLevel) {
+    setTimeout(() => showBlokAction(`Level ${blokState.level}!`), action ? 950 : 0);
+    blokBurst(blokCanvas.width / 2, blokCanvas.height / 3, '#fbbf24', 36, 4.2);
+  }
+  blokPrevLevel = blokState.level;
   updateBlokHUD();
 }
 
@@ -919,7 +974,16 @@ function updateBlokHUD() {
   if (!blokState) return;
   const el = id => document.getElementById(id);
   el('blok-score')?.setAttribute('data-val', blokState.score);
-  if (el('blok-score')) el('blok-score').textContent = blokState.score.toLocaleString('id');
+  if (el('blok-score')) {
+    el('blok-score').textContent = blokState.score.toLocaleString('id');
+    if (blokState.score !== blokPrevScore) {
+      blokPrevScore = blokState.score;
+      el('blok-score').animate([
+        { transform: 'scale(1.45)', color: '#fbbf24' },
+        { transform: 'scale(1)' },
+      ], { duration: 300, easing: 'cubic-bezier(0.34,1.56,0.64,1)' });
+    }
+  }
   if (el('blok-lines')) el('blok-lines').textContent = blokState.lines;
   if (el('blok-level')) el('blok-level').textContent = blokState.level;
   const hi = lsGet('blok_hi', 0);
@@ -959,6 +1023,35 @@ function renderBlokMini(canvasId, pieceId) {
   });
 }
 
+let blokParticles = [];
+let blokVis = { x: null, y: null, id: null, rot: 0 };
+let blokPrevScore = 0;
+let blokPrevLevel = 1;
+function blokBurst(cx, cy, color, n = 16, spread = 3.2) {
+  if (REDUCED_MOTION) return;
+  for (let i = 0; i < n; i++) {
+    blokParticles.push({
+      x: cx, y: cy,
+      vx: (Math.random() - 0.5) * spread * 2,
+      vy: -Math.random() * 3.4 - 0.6,
+      life: 1, decay: 0.016 + Math.random() * 0.02,
+      size: 3 + Math.random() * 4.5, color, rot: Math.random() * Math.PI, vr: (Math.random() - 0.5) * 0.3,
+    });
+  }
+}
+function blokShake(strong) {
+  if (REDUCED_MOTION) return;
+  const wrap = document.getElementById('blok-canvas-wrap');
+  if (!wrap) return;
+  const d = strong ? 7 : 3.5;
+  wrap.animate([
+    { transform: 'translate(0,0)' },
+    { transform: `translate(${d}px, ${d * 0.6}px)`, offset: 0.25 },
+    { transform: `translate(${-d}px, ${d * 0.4}px)`, offset: 0.55 },
+    { transform: `translate(${d * 0.5}px, 0)`, offset: 0.8 },
+    { transform: 'translate(0,0)' },
+  ], { duration: strong ? 340 : 220, easing: 'ease-out' });
+}
 function renderBlok() {
   if (!blokCanvas || !blokCtx || !blokState) return;
   const ctx = blokCtx;
@@ -1006,7 +1099,7 @@ function renderBlok() {
         const py = (r - BLK_BUFFER) * CS;
         // 4e: fill semi-transparan
         ctx.fillStyle = color;
-        ctx.globalAlpha = 0.12;
+        ctx.globalAlpha = 0.1 + 0.05 * Math.sin(performance.now() / 280);
         ctx.beginPath();
         if (ctx.roundRect) {
           ctx.roundRect(px + 1, py + 1, CS - 2, CS - 2, 3);
@@ -1017,7 +1110,7 @@ function renderBlok() {
         // 4e: stroke lebih terang
         ctx.strokeStyle = color;
         ctx.lineWidth = 2;
-        ctx.globalAlpha = 0.55;
+        ctx.globalAlpha = 0.45 + 0.2 * Math.sin(performance.now() / 280);
         ctx.beginPath();
         if (ctx.roundRect) {
           ctx.roundRect(px + 1, py + 1, CS - 2, CS - 2, 3);
@@ -1030,16 +1123,57 @@ function renderBlok() {
     });
   }
 
-  // Active piece
+  // Active piece: posisi visual di-lerp biar gerakan halus, bukan teleport per sel
   if (piece && !blokState.gameOver) {
+    if (blokVis.id !== piece.id || blokVis.x === null || piece.y < blokVis.y - 2) {
+      blokVis = { x: piece.x, y: piece.y, id: piece.id, rot: piece.rotation * 90 };
+    }
+    // Animasi rotasi: sudut visual mengejar sudut logika (jalur terpendek)
+    const targetRot = piece.rotation * 90;
+    let dRot = ((targetRot - blokVis.rot + 540) % 360) - 180;
+    blokVis.rot += dRot * 0.38;
+    if (Math.abs(dRot) < 1) blokVis.rot = targetRot;
+    blokVis.x += (piece.x - blokVis.x) * 0.42;
+    blokVis.y += (piece.y - blokVis.y) * 0.42;
+    if (Math.abs(piece.x - blokVis.x) < 0.02) blokVis.x = piece.x;
+    if (Math.abs(piece.y - blokVis.y) < 0.02) blokVis.y = piece.y;
     const color = BLK_PIECES[piece.id].color;
-    piece.cells.forEach(([dc, dr]) => {
-      const r = piece.y + dr;
-      const c = piece.x + dc;
-      if (r >= BLK_BUFFER && r < BLK_TOTAL_ROWS) {
+    const baseCells = blk_getCells(BLK_PIECES[piece.id], 0);
+    const cxCells = baseCells.reduce((s, c) => s + c[0], 0) / 4;
+    const cyCells = baseCells.reduce((s, c) => s + c[1], 0) / 4;
+    const baseX = piece.x + (piece.cells.reduce((s, c) => s + c[0], 0) / 4 - cxCells);
+    const baseY = piece.y + (piece.cells.reduce((s, c) => s + c[1], 0) / 4 - cyCells);
+    const visBaseX = blokVis.x + (baseX - piece.x);
+    const visBaseY = blokVis.y + (baseY - piece.y);
+    const rad = blokVis.rot * Math.PI / 180;
+    const cos = Math.cos(rad), sin = Math.sin(rad);
+    baseCells.forEach(([dc, dr]) => {
+      const ox = dc - cxCells, oy = dr - cyCells;
+      const rx = ox * cos - oy * sin, ry = ox * sin + oy * cos;
+      const c = visBaseX + cxCells + rx;
+      const r = visBaseY + cyCells + ry;
+      if (r + 1 > BLK_BUFFER && r < BLK_TOTAL_ROWS) {
         drawBlokCell(ctx, c * CS, (r - BLK_BUFFER) * CS, CS, color);
       }
     });
+  }
+
+  // Partikel ledakan baris / debu pendaratan
+  if (blokParticles.length) {
+    blokParticles = blokParticles.filter(p => p.life > 0);
+    for (const p of blokParticles) {
+      p.x += p.vx; p.y += p.vy; p.vy += 0.16; p.life -= p.decay;
+      ctx.globalAlpha = Math.max(p.life, 0);
+      ctx.fillStyle = p.color;
+      p.rot += p.vr;
+      const s = Math.max(p.size * p.life, 0.1);
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.fillRect(-s / 2, -s / 2, s, s);
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
   }
 
   // Pause overlay canvas (handled by DOM)
@@ -1133,10 +1267,20 @@ function initBlok() {
   document.getElementById('blok-btn-hard')?.addEventListener('click', () => {
     AudioEngine.play('thud');
     if (!blokState) return;
+    const dropPiece = blokState.piece;
+    const dropGY = dropPiece ? blk_ghostY(blokState.board, dropPiece.cells, dropPiece.x, dropPiece.y) : 0;
     const r = blk_hardDrop(blokState);
+    if (dropPiece && blokCanvas) {
+      const CS = getCS();
+      const gy = dropGY;
+      dropPiece.cells.forEach(([dc, dr]) => {
+        blokBurst((dropPiece.x + dc) * CS + CS / 2, (gy + dr - BLK_BUFFER + 1) * CS, BLK_PIECES[dropPiece.id].color, 7, 2.6);
+      });
+      blokShake(false);
+    }
     blokState = r.state;
     if (r.event === 'game_over') onBlokGameOver();
-    else afterBlokLock(r.linesCleared, r.action);
+    else afterBlokLock(r.linesCleared, r.action, r.cleared);
   });
   document.getElementById('blok-btn-hold')?.addEventListener('click', () => {
     AudioEngine.play('hold');
@@ -1232,10 +1376,20 @@ function onBlokTouchEnd(e) {
   // Flick bawah cepat = hard drop
   if (dy > 60 && dt < 300 && Math.abs(dx) < 40) {
     AudioEngine.play('thud');
+    const dropPiece = blokState.piece;
+    const dropGY = dropPiece ? blk_ghostY(blokState.board, dropPiece.cells, dropPiece.x, dropPiece.y) : 0;
     const r = blk_hardDrop(blokState);
+    if (dropPiece && blokCanvas) {
+      const CS = getCS();
+      const gy = dropGY;
+      dropPiece.cells.forEach(([dc, dr]) => {
+        blokBurst((dropPiece.x + dc) * CS + CS / 2, (gy + dr - BLK_BUFFER + 1) * CS, BLK_PIECES[dropPiece.id].color, 7, 2.6);
+      });
+      blokShake(false);
+    }
     blokState = r.state;
     if (r.event === 'game_over') onBlokGameOver();
-    else afterBlokLock(r.linesCleared, r.action);
+    else afterBlokLock(r.linesCleared, r.action, r.cleared);
     return;
   }
 
@@ -1286,10 +1440,20 @@ function onBlokKeyDown(e) {
     case 'Space':
       e.preventDefault();
       {
-        const r = blk_hardDrop(blokState);
+        const dropPiece = blokState.piece;
+    const dropGY = dropPiece ? blk_ghostY(blokState.board, dropPiece.cells, dropPiece.x, dropPiece.y) : 0;
+    const r = blk_hardDrop(blokState);
+    if (dropPiece && blokCanvas) {
+      const CS = getCS();
+      const gy = dropGY;
+      dropPiece.cells.forEach(([dc, dr]) => {
+        blokBurst((dropPiece.x + dc) * CS + CS / 2, (gy + dr - BLK_BUFFER + 1) * CS, BLK_PIECES[dropPiece.id].color, 7, 2.6);
+      });
+      blokShake(false);
+    }
         blokState = r.state;
         if (r.event === 'game_over') onBlokGameOver();
-        else afterBlokLock(r.linesCleared, r.action);
+        else afterBlokLock(r.linesCleared, r.action, r.cleared);
       }
       break;
     case 'ArrowUp':
