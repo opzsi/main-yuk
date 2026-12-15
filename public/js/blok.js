@@ -102,12 +102,17 @@ function blk_lockPiece(board, cells, x, y, color) {
 }
 function blk_clearLines(board) {
   const clearedRows = [];
+  const cleared = [];
   const remaining = board.filter((row, idx) => {
-    if (row.every(c => c !== null)) { clearedRows.push(idx); return false; }
+    if (row.every(c => c !== null)) {
+      clearedRows.push(idx);
+      cleared.push({ row: idx, colors: [...row] });
+      return false;
+    }
     return true;
   });
   while (remaining.length < BLK_TOTAL_ROWS) remaining.unshift(new Array(BLK_COLS).fill(null));
-  return { board: remaining, linesCleared: clearedRows.length, clearedRows };
+  return { board: remaining, linesCleared: clearedRows.length, clearedRows, cleared };
 }
 
 // ─── 7-Bag Randomizer ─────────────────────────────────────────────────────────
@@ -407,7 +412,7 @@ function blk_lockAndSpawn(state) {
   }
 
   const newBoard = blk_lockPiece(board, piece.cells, piece.x, piece.y, BLK_PIECES[piece.id].color);
-  const { board: clearedBoard, linesCleared } = blk_clearLines(newBoard);
+  const { board: clearedBoard, linesCleared, cleared } = blk_clearLines(newBoard);
 
   // ✅ Skor dihitung dengan level SEBELUM baris ditambah
   const newCombo    = linesCleared > 0 ? combo + 1 : -1;
@@ -440,7 +445,7 @@ function blk_lockAndSpawn(state) {
   };
 
   const { state: spawnedState, event } = blk_spawnNext(newState);
-  return { state: spawnedState, event: event === 'game_over' ? 'game_over' : 'locked', linesCleared, action };
+  return { state: spawnedState, event: event === 'game_over' ? 'game_over' : 'locked', linesCleared, cleared, action };
 }
 
 function blk_hold(state) {
