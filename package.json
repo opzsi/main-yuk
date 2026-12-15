@@ -1,0 +1,13 @@
+{
+  "name": "main-yuk",
+  "version": "1.0.0",
+  "description": "Game puzzle seru buat anak",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/ballsort.test.js tests/blok.test.js",
+    "serve": "python3 -m http.server 8080 --directory public"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
