@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1a0a3a">
+  <meta name="description" content="Main Yuk! - Game puzzle seru buat anak. Sortir Bola dan Blok Jatuh. Gratis, tanpa iklan, tanpa login.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Main Yuk!">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+  <link rel="apple-touch-icon" href="/icon-192.png">
+  <link rel="stylesheet" href="/styles.css">
+  <title>Main Yuk!</title>
+</head>
+<body>
+<canvas id="confetti-canvas"></canvas>
+
+<div id="app">
+
+  <!-- Dekorasi background melayang (1b) -->
+  <div class="bg-deco" aria-hidden="true">
+    <svg class="bg-deco-svg" viewBox="0 0 400 700" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <!-- Bola-bola samar -->
+      <circle cx="40" cy="120" r="18" fill="#e11d48" class="deco-float deco-float-1"/>
+      <circle cx="340" cy="200" r="13" fill="#0891b2" class="deco-float deco-float-2"/>
+      <circle cx="80" cy="350" r="10" fill="#16a34a" class="deco-float deco-float-3"/>
+      <circle cx="320" cy="450" r="16" fill="#d97706" class="deco-float deco-float-4"/>
+      <circle cx="60" cy="550" r="11" fill="#7c3aed" class="deco-float deco-float-5"/>
+      <circle cx="360" cy="80" r="9"  fill="#be185d" class="deco-float deco-float-2"/>
+      <circle cx="200" cy="600" r="14" fill="#0891b2" class="deco-float deco-float-3"/>
+      <!-- Blok-blok kecil samar -->
+      <rect x="300" y="300" width="22" height="22" rx="4" fill="#a855f7" class="deco-rot deco-rot-1"/>
+      <rect x="30"  y="250" width="18" height="18" rx="3" fill="#00CFCF" class="deco-rot deco-rot-2"/>
+      <rect x="350" y="550" width="20" height="20" rx="4" fill="#9B30CC" class="deco-rot deco-rot-3"/>
+      <rect x="150" y="80"  width="16" height="16" rx="3" fill="#CC6600" class="deco-rot deco-rot-1"/>
+      <rect x="230" y="480" width="22" height="22" rx="4" fill="#00C050" class="deco-rot deco-rot-2"/>
+    </svg>
+  </div>
+
+  <!-- ══════════════════════════════════════════════
+       HOME SCREEN
+  ══════════════════════════════════════════════ -->
+  <div id="screen-home" class="screen">
+    <div class="top-bar" style="justify-content:flex-end">
+      <button id="btn-mute-home" class="btn btn-icon" aria-label="Matikan suara"></button>
+    </div>
+
+    <h1 class="home-title">Main Yuk!</h1>
+    <!-- 1a: tanpa emoji -->
+    <p class="home-subtitle">Game puzzle seru buat anak</p>
+
+    <div class="game-cards">
+
+      <!-- Sortir Bola (1c: tap kartu langsung main, tombol Pilih Level terpisah) -->
+      <div class="game-card-wrapper">
+        <div class="game-card card" id="btn-play-bs" role="button" tabindex="0"
+             aria-label="Main Sortir Bola">
+          <div class="game-card-preview">
+            <!-- 1e: canvas 72×72 untuk preview tabung -->
+            <canvas id="preview-bs-canvas" width="72" height="72" style="display:block;border-radius:6px"></canvas>
+          </div>
+          <div class="game-card-info">
+            <h3>Sortir Bola</h3>
+            <p>Susun bola warna-warni ke tabungnya!</p>
+            <div class="game-card-meta">
+              <span id="home-bs-level">Level 1</span>
+            </div>
+          </div>
+          <div class="play-btn-arrow">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M8 5l11 7-11 7V5z"/>
+            </svg>
+          </div>
+        </div>
+        <!-- Tombol Pilih Level (stopPropagation agar tidak trigger kartu) -->
+        <button id="btn-bs-pick-level" class="btn btn-secondary btn-pick-level" aria-label="Pilih Level Sortir Bola">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/>
+            <rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>
+          </svg>
+          Pilih Level
+        </button>
+      </div>
+
+      <!-- Blok Jatuh (1d: tap kartu langsung main, toggle Santai/Biasa di kartu) -->
+      <div class="game-card-wrapper">
+        <div class="game-card card" id="btn-play-blok" role="button" tabindex="0"
+             aria-label="Main Blok Jatuh">
+          <div class="game-card-preview">
+            <div class="preview-blok"></div>
+          </div>
+          <div class="game-card-info">
+            <h3>Blok Jatuh</h3>
+            <p>Susun blok jatuh untuk menghapus baris!</p>
+            <div class="game-card-meta">
+              <span id="home-blok-hi">Skor 0</span>
+            </div>
+            <!-- Toggle kecepatan (1d) -->
+            <div class="speed-toggle" id="speed-toggle">
+              <button class="speed-pill" data-mode="santai" id="speed-pill-santai">Santai</button>
+              <button class="speed-pill" data-mode="biasa"  id="speed-pill-biasa">Biasa</button>
+            </div>
+          </div>
+          <div class="play-btn-arrow">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M8 5l11 7-11 7V5z"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- .game-cards -->
+
+    <p style="color:var(--muted);font-size:0.72rem;text-align:center;margin-top:auto;padding-top:16px">
+      <span class="feature-chip">Tanpa iklan</span>
+      <span class="feature-chip">Tanpa login</span>
+      <span class="feature-chip">Bisa offline</span>
+    </p>
+  </div><!-- #screen-home -->
+
+
+  <!-- ══════════════════════════════════════════════
+       SORTIR BOLA - PILIH LEVEL
+  ══════════════════════════════════════════════ -->
+  <div id="screen-bs-levels" class="screen">
+    <div class="top-bar">
+      <button id="bs-levels-back" class="btn btn-icon" aria-label="Kembali">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <path d="M19 12H5M12 5l-7 7 7 7"/>
+        </svg>
+      </button>
+      <h2>Sortir Bola</h2>
+      <div style="width:44px"></div>
+    </div>
+    <div id="bs-level-grid" class="level-grid"></div>
+  </div>
+
+
+  <!-- ══════════════════════════════════════════════
+       SORTIR BOLA - GAME
+  ══════════════════════════════════════════════ -->
+  <div id="screen-bs" class="screen">
+    <div class="top-bar">
+      <button id="bs-btn-back" class="btn btn-icon" aria-label="Kembali">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <path d="M19 12H5M12 5l-7 7 7 7"/>
+        </svg>
+      </button>
+      <div style="text-align:center">
+        <div id="bs-level-label" style="font-weight:800">Level 1</div>
+        <div class="bs-info-row">
+          <span>Gerakan: <span id="bs-moves" class="bs-moves">0</span></span>
+        </div>
+      </div>
+      <button id="bs-btn-mute" class="btn btn-icon" aria-label="Suara"></button>
+    </div>
+
+    <div class="bs-toolbar">
+      <button id="bs-btn-undo" class="btn btn-secondary" aria-label="Balik">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M3 7h9a7 7 0 0 1 7 7 7 7 0 0 1-7 7H3"/><path d="M7 3l-4 4 4 4"/>
+        </svg>
+        Balik
+      </button>
+      <button id="bs-btn-restart" class="btn btn-secondary" aria-label="Ulang">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M1 4v6h6"/><path d="M23 20v-6h-6"/><path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4-4.64 4.36A9 9 0 0 1 3.51 15"/>
+        </svg>
+        Ulang
+      </button>
+      <button id="bs-btn-hint" class="btn btn-secondary" aria-label="Bantuan">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>
+        </svg>
+        Bantuan
+      </button>
+      <button id="bs-btn-extra" class="btn btn-secondary" aria-label="Tambah tabung">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+        </svg>Tabung
+      </button>
+      <button id="bs-btn-symbols" class="btn btn-secondary" aria-label="Toggle simbol">Simbol</button>
+    </div>
+
+    <p class="howto">Tap tabung, lalu tap tabung tujuan. Bola hanya bisa pindah ke warna yang sama atau tabung kosong.</p>
+    <div class="bs-board">
+      <div class="bs-board-inner">
+        <div id="bs-tubes" class="bs-tubes"></div>
+        <div class="bs-rack"></div>
+        <p id="bs-par" class="bs-par"></p>
+      </div>
+    </div>
+  </div><!-- #screen-bs -->
+
+
+  <!-- ══════════════════════════════════════════════
+       BLOK JATUH - GAME
+  ══════════════════════════════════════════════ -->
+  <div id="screen-blok" class="screen">
+    <div class="top-bar">
+      <button id="blok-btn-back-home" class="btn btn-icon" aria-label="Kembali ke menu">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <path d="M19 12H5M12 5l-7 7 7 7"/>
+        </svg>
+      </button>
+      <h2 style="font-size:1rem">Blok Jatuh</h2>
+      <div class="top-bar-actions">
+        <button id="blok-btn-mute" class="btn btn-icon" aria-label="Suara"></button>
+        <button id="blok-btn-pause" class="btn btn-icon" aria-label="Pause">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+            <rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="blok-top">
+      <!-- Kiri: Hold & Skor (4c: Hold→Simpan) -->
+      <div class="blok-side-left">
+        <div class="blok-panel">
+          <div class="blok-panel-title">Simpan</div>
+          <canvas id="blok-hold-canvas" class="blok-mini-canvas" width="56" height="42"></canvas>
+        </div>
+        <div class="blok-panel">
+          <div class="blok-panel-title">Skor</div>
+          <div id="blok-score" class="blok-panel-value small">0</div>
+        </div>
+        <div class="blok-panel">
+          <!-- 4c: Hi→Terbaik -->
+          <div class="blok-panel-title">Terbaik</div>
+          <div id="blok-hi" class="blok-panel-value small">0</div>
+        </div>
+      </div>
+
+      <!-- Canvas Utama -->
+      <div id="blok-canvas-wrap" class="blok-canvas-wrap">
+        <canvas id="blok-canvas"></canvas>
+        <!-- Pause overlay -->
+        <div id="blok-pause-overlay" class="blok-pause-overlay">
+          <h3>Jeda</h3>
+          <button id="blok-pause-resume" class="btn btn-primary" style="width:160px">Lanjut</button>
+          <button id="blok-pause-home" class="btn btn-secondary" style="width:160px">Menu Utama</button>
+        </div>
+      </div>
+
+      <!-- Kanan: Next & Stats (4b: label lebih kecil) -->
+      <div class="blok-side-right">
+        <div class="blok-panel">
+          <div class="blok-panel-title">Lanjut</div>
+          <canvas id="blok-next-canvas-0" class="blok-mini-canvas"></canvas>
+          <canvas id="blok-next-canvas-1" class="blok-mini-canvas" style="margin-top:4px;opacity:0.75"></canvas>
+          <canvas id="blok-next-canvas-2" class="blok-mini-canvas" style="margin-top:4px;opacity:0.5"></canvas>
+        </div>
+        <div class="blok-panel">
+          <div class="blok-panel-title">Baris</div>
+          <div id="blok-lines" class="blok-panel-value">0</div>
+        </div>
+        <div class="blok-panel">
+          <div class="blok-panel-title">Level</div>
+          <div id="blok-level" class="blok-panel-value">1</div>
+        </div>
+      </div>
+    </div><!-- .blok-top -->
+
+    <!-- Kontrol sentuh (4d: label di bawah ikon) -->
+    <p class="howto">Susun blok sampai satu baris penuh, barisnya hilang. Tombol Simpan menyimpan blok buat nanti.</p>
+      <div class="blok-controls">
+      <button id="blok-btn-rotate-ccw" class="btn btn-secondary" aria-label="Putar kiri">
+        ↺<span class="ctrl-label">Putar Kiri</span>
+      </button>
+      <button id="blok-btn-left" class="btn btn-secondary" aria-label="Geser kiri">
+        ←<span class="ctrl-label">Kiri</span>
+      </button>
+      <button id="blok-btn-down" class="btn btn-secondary" aria-label="Turun">
+        ↓<span class="ctrl-label">Turun</span>
+      </button>
+      <button id="blok-btn-right" class="btn btn-secondary" aria-label="Geser kanan">
+        →<span class="ctrl-label">Kanan</span>
+      </button>
+      <button id="blok-btn-rotate" class="btn btn-secondary" aria-label="Putar kanan">
+        ↻<span class="ctrl-label">Putar Kanan</span>
+      </button>
+      <!-- 4c: aria-label Simpan -->
+      <button id="blok-btn-hold" class="btn btn-secondary" aria-label="Simpan">
+        ⇧<span class="ctrl-label">Simpan</span>
+      </button>
+      <button id="blok-btn-hard" class="btn btn-hard btn-primary" aria-label="Jatuhkan" style="grid-column:span 6">
+        Jatuhkan ▼▼
+      </button>
+    </div>
+  </div><!-- #screen-blok -->
+
+</div><!-- #app -->
+
+
+<!-- ══════════════════════════════════════════════
+     MODAL: Sortir Bola Menang
+══════════════════════════════════════════════ -->
+<div id="bs-modal-backdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Level selesai">
+  <div class="modal">
+    <h2>🎉 Level <span id="bs-win-level">1</span> Selesai!</h2>
+    <div class="stars-row">
+      <span class="star">⭐</span>
+      <span class="star">⭐</span>
+      <span class="star">⭐</span>
+    </div>
+    <div class="modal-stats">
+      <div class="modal-stat">
+        <div class="label">Gerakan</div>
+        <div class="value" id="bs-win-moves">0</div>
+      </div>
+      <div class="modal-stat">
+        <div class="label">Par</div>
+        <div class="value" id="bs-win-par">—</div>
+      </div>
+    </div>
+    <div class="modal-buttons">
+      <button id="bs-btn-next" class="btn btn-primary">Level Berikutnya →</button>
+      <button id="bs-btn-replay" class="btn btn-secondary">Main Lagi</button>
+      <button id="bs-btn-levels" class="btn btn-secondary">Pilih Level</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════════
+     MODAL: Blok Jatuh Start — disembunyikan (1d)
+     Tetap ada di DOM karena ada referensi getElementById di JS
+     tapi tidak dipakai lagi untuk flow utama.
+══════════════════════════════════════════════ -->
+<div id="blok-start-backdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Mulai Blok Jatuh" style="display:none!important">
+  <div class="modal speed-modal">
+    <h2>Blok Jatuh</h2>
+    <p style="color:var(--muted);font-size:0.9rem;text-align:center">Pilih kecepatan awal:</p>
+    <div class="speed-opts">
+      <button id="blok-btn-santai" class="btn btn-secondary">
+        <span class="speed-name">Santai</span>
+        <span class="speed-desc">Lebih lambat,<br>cocok buat pemula</span>
+      </button>
+      <button id="blok-btn-biasa" class="btn btn-primary">
+        <span class="speed-name">Biasa</span>
+        <span class="speed-desc">Kecepatan<br>standar</span>
+      </button>
+    </div>
+    <button id="blok-start-cancel" class="btn btn-secondary" style="width:100%">Batal</button>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════════
+     MODAL: Blok Jatuh Game Over
+══════════════════════════════════════════════ -->
+<div id="blok-gameover-backdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Game over">
+  <div class="modal">
+    <h2>Game Over</h2>
+    <div id="blok-gameover-new" style="display:none;color:var(--gold);font-weight:800;font-size:1.1rem">
+      ✨ Rekor Baru!
+    </div>
+    <div class="modal-stats">
+      <div class="modal-stat">
+        <div class="label">Skor</div>
+        <div class="value" id="blok-gameover-score">0</div>
+      </div>
+      <div class="modal-stat">
+        <div class="label">Rekor</div>
+        <div class="value" id="blok-gameover-hi">0</div>
+      </div>
+      <div class="modal-stat">
+        <div class="label">Baris</div>
+        <div class="value" id="blok-gameover-lines">0</div>
+      </div>
+      <div class="modal-stat">
+        <div class="label">Level</div>
+        <div class="value" id="blok-gameover-level">1</div>
+      </div>
+    </div>
+    <div class="modal-buttons">
+      <button id="blok-gameover-again" class="btn btn-primary">Main Lagi</button>
+      <button id="blok-gameover-home" class="btn btn-secondary">Menu Utama</button>
+    </div>
+  </div>
+</div>
+
+
+<script src="/js/ballsort.js"></script>
+<script src="/js/blok.js"></script>
+<script src="/js/audio.js"></script>
+<script src="/js/app.js"></script>
+</body>
+</html>
