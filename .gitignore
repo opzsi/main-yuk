@@ -1,0 +1,6 @@
+shot-*.png
+verify.py
+kiro-build.log
+node_modules/
+.firebase/
+firebase-debug.log
